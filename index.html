@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic Quest 🔮</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            --font-game: 'Press Start 2P', monospace;
+            --stardew-brown: #4a2810;
+            --stardew-cream: #fbf1c7;
+            --stardew-gold: #dfa733;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #121214;
+            font-family: var(--font-game);
+            color: var(--stardew-brown);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 10px solid var(--stardew-brown);
+            outline: 4px solid var(--stardew-gold);
+            border-radius: 6px;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+        }
+
+        canvas {
+            display: block;
+            background-color: #558b2f;
+        }
+
+        /* Inventory Overlay Hotbar */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            height: 68px;
+            background-color: var(--stardew-cream);
+            border: 4px solid var(--stardew-brown);
+            outline: 3px solid var(--stardew-gold);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            font-size: 0.6rem;
+            border-radius: 4px;
+            z-index: 10;
+            display: none;
+        }
+
+        .slots { display: flex; gap: 12px; }
+        .slot {
+            width: 44px;
+            height: 44px;
+            border: 3px solid var(--stardew-brown);
+            background: #e0d4b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            font-size: 1.5rem;
+            filter: grayscale(1) opacity(0.2);
+        }
+
+        .slot.collected {
+            filter: grayscale(0) opacity(1);
+            background: #fff;
+        }
+
+        /* Menu Systems */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(18, 15, 13, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .stardew-ui {
+            background-color: var(--stardew-cream);
+            border: 6px double var(--stardew-brown);
+            outline: 4px solid var(--stardew-gold);
+            padding: 25px;
+            text-align: center;
+            max-width: 540px;
+            border-radius: 2px;
+        }
+
+        .char-row {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+        }
+
+        .char-card {
+            background: #e0d4b8;
+            border: 4px solid var(--stardew-brown);
+            padding: 15px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 0.5rem;
+            font-weight: bold;
+        }
+
+        .char-card.selected {
+            outline: 4px solid var(--stardew-gold);
+            background: #fff;
+        }
+
+        .stardew-btn {
+            font-family: var(--font-game);
+            font-size: 0.75rem;
+            padding: 12px 24px;
+            background: #d87d26;
+            border: 4px solid var(--stardew-brown);
+            color: white;
+            text-shadow: 2px 2px #000;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .stardew-btn:hover { background: #e68a33; }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <!-- HUD -->
+        <div id="hud">
+            <div>MAGIC QUEST INVENTORY:</div>
+            <div class="slots">
+                <div class="slot" id="hud-mushroom">🍄</div>
+                <div class="slot" id="hud-flower">🪻</div>
+                <div class="slot" id="hud-gem">💎</div>
+                <div class="slot" id="hud-scale">🔷</div>
+            </div>
+        </div>
+
+        <!-- Start UI -->
+        <div id="start-screen" class="overlay">
+            <div class="stardew-ui">
+                <h1 style="font-size: 1.5rem; margin-bottom: 5px;">MAGIC QUEST</h1>
+                <p style="font-size: 0.5rem; letter-spacing: 1px; color: #7e57c2; margin-top: 0; margin-bottom: 25px;">THE ALCHEMIST'S CHRONICLES</p>
+                <div class="char-row">
+                    <div class="char-card selected" id="btn-girl" onclick="setHeroType('girl')">CHIBI GIRL (Cyan)</div>
+                    <div class="char-card" id="btn-boy" onclick="setHeroType('boy')">CHIBI BOY (Red)</div>
+                </div>
+                <button class="stardew-btn" onclick="startGameEngine()">START MAGIC QUEST</button>
+            </div>
+        </div>
+
+        <!-- Dialogue UI -->
+        <div id="dialogue-screen" class="overlay" style="display:none;">
+            <div class="stardew-ui" style="text-align:left; width:500px;">
+                <h3 style="margin:0 0 10px 0;">Cat Wizard 🐱🔮</h3>
+                <p id="dialogue-text" style="font-size:0.55rem; line-height:1.8;">
+                    Mew! Young traveler, welcome to your first Magic Quest. I am formulating a protective spell, but my reagents are missing. Could you wander into the northern clearing and fetch a Red Mushroom, a Purple Flower, a Green Gem, and a Blue Dragon Scale? Click on them when you are close!
+                </p>
+                <div style="text-align:right;">
+                    <button class="stardew-btn" id="modal-next-btn" onclick="acceptWizardQuest()">Accept Quest</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over UI -->
+        <div id="game-over-screen" class="overlay" style="display:none;">
+            <div class="stardew-ui">
+                <h2>QUEST COMPLETE! 🪙</h2>
+                <p style="font-size:0.55rem; margin:20px 0;">You safely returned all 4 mystical components! The wizard awards you a massive pile of coins.</p>
+                <button class="stardew-btn" onclick="window.location.reload()">PLAY AGAIN</button>
+            </div>
+        </div>
+
+        <!-- Game Viewport Base -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        ctx.imageSmoothingEnabled = false;
+
+        let heroType = 'girl';
+        let gameState = 'menu'; 
+        let questStage = 'not_started'; 
+
+        const worldWidth = 800;
+        const worldHeight = 1400;
+
+        const camera = { y: 800 };
+        const keys = {};
+
+        const player = {
+            x: 400,
+            y: 1250,
+            width: 32,
+            height: 48,
+            speed: 5,
+            isMoving: false,
+            animFrame: 0,
+            animTimer: 0
+        };
+
+        const wizard = { x: 400, y: 1050, width: 36, height: 52 };
+
+        let items = [
+            { id: 'mushroom', emoji: '🍄', x: 180, y: 220, collected: false, color: '#e53935' },
+            { id: 'flower',   emoji: '🪻', x: 620, y: 180, collected: false, color: '#9c27b0' },
+            { id: 'gem',      emoji: '💎', x: 240, y: 480, collected: false, color: '#4caf50' },
+            { id: 'scale',    emoji: '🔷', x: 580, y: 360, collected: false, color: '#1e88e5' }
+        ];
+
+        let trees = [];
+
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+
+        canvas.addEventListener('click', e => {
+            if (gameState !== 'play') return;
+
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top + camera.y;
+
+            let wDist = Math.hypot(player.x - wizard.x, player.y - wizard.y);
+            if (clickX >= wizard.x - 30 && clickX <= wizard.x + 30 && clickY >= wizard.y - 60 && clickY <= wizard.y + 10) {
+                if (wDist <= 85) {
+                    triggerWizardDialogue();
+                } else {
+                    alert("Walk closer to the Cat Wizard to speak with them!");
+                }
+                return;
+            }
+
+            if (questStage === 'active') {
+                items.forEach(item => {
+                    if (!item.collected) {
+                        let distanceToItem = Math.hypot(clickX - item.x, clickY - item.y);
+                        let distanceToPlayer = Math.hypot(player.x - item.x, player.y - item.y);
+
+                        if (distanceToItem < 30) {
+                            if (distanceToPlayer <= 80) {
+                                item.collected = true;
+                                document.getElementById(`hud-${item.id}`).classList.add('collected');
+                                checkQuestCompletionStatus();
+                            } else {
+                                alert("You are too far away to harvest that item!");
+                            }
+                        }
+                    }
+                });
+            }
+        });
+
+        function setHeroType(type) {
+            document.getElementById('btn-girl').classList.remove('selected');
+            document.getElementById('btn-boy').classList.remove('selected');
+            document.getElementById(`btn-${type}`).classList.add('selected');
+            heroType = type;
+        }
+
+        function startGameEngine() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('hud').style.display = 'flex';
+            gameState = 'play';
+
+            for(let i=0; i<25; i++) {
+                let tx = Math.random() * 720 + 40;
+                let ty = Math.random() * 600 + 80;
+                if(tx > 300 && tx < 500) tx += 180; 
+                trees.push({ x: tx, y: ty, width: 64, height: 96 });
+            }
+
+            requestAnimationFrame(tickLoop);
+        }
+
+        function tickLoop() {
+            updateInputEngine();
+            renderGraphicsDisplay();
+            requestAnimationFrame(tickLoop);
+        }
+
+        function updateInputEngine() {
+            if (gameState !== 'play') return;
+
+            player.isMoving = false;
+            let dx = 0, dy = 0;
+
+            if (keys['ArrowUp'] || keys['w']) { dy = -player.speed; player.isMoving = true; }
+            if (keys['ArrowDown'] || keys['s']) { dy = player.speed; player.isMoving = true; }
+            if (keys['ArrowLeft'] || keys['a']) { dx = -player.speed; player.isMoving = true; }
+            if (keys['ArrowRight'] || keys['d']) { dx = player.speed; player.isMoving = true; }
+
+            if (player.x + dx >= 20 && player.x + dx <= worldWidth - 20) player.x += dx;
+            if (player.y + dy >= 40 && player.y + dy <= worldHeight - 40) player.y += dy;
+
+            camera.y = player.y - 300;
+            if (camera.y < 0) camera.y = 0;
+            if (camera.y > worldHeight - 600) camera.y = worldHeight - 600;
+
+            if (player.isMoving) {
+                player.animTimer++;
+                if (player.animTimer > 8) {
+                    player.animFrame = player.animFrame === 0 ? 1 : 0;
+                    player.animTimer = 0;
+                }
+            } else {
+                player.animFrame = 0;
+            }
+        }
+
+        function renderGraphicsDisplay() {
+            ctx.fillStyle = "#558b2f";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(0, -camera.y); 
+
+            // Draw pathway background
+            ctx.fillStyle = "#90a4ae";
+            ctx.fillRect(340, 400, 120, 750);
+            ctx.fillStyle = "#78909c";
+            for(let py = 410; py < 1150; py += 32) {
+                ctx.fillRect(350 + (py%3 === 0 ? 20 : 5), py, 12, 12);
+                ctx.fillRect(400 + (py%2 === 0 ? 10 : -15), py+10, 14, 10);
+            }
+
+            let renderQueue = [];
+
+            renderQueue.push({ type: 'wizard', y: wizard.y, run: drawWizardAsset });
+            renderQueue.push({ type: 'player', y: player.y, run: drawPlayerAsset });
+
+            trees.forEach(t => {
+                renderQueue.push({ type: 'tree', y: t.y, data: t, run: () => drawTreeAsset(t) });
+            });
+
+            if (questStage === 'active') {
+                items.forEach(item => {
+                    if (!item.collected) {
+                        renderQueue.push({ type: 'item', y: item.y, data: item, run: () => drawItemAsset(item) });
+                    }
+                });
+            }
+
+            // 2.5D Dynamic Deep-Sort Loop
+            renderQueue.sort((a, b) => a.y - b.y);
+            renderQueue.forEach(item => item.run());
+
+            if (questStage === 'turning_in') {
+                let pulse = Math.sin(Date.now() * 0.006) * 15;
+                ctx.beginPath();
+                ctx.arc(wizard.x, wizard.y - 30 + pulse, 12, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(255, 235, 59, 0.6)";
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = "#ffeb3b";
+                ctx.fill();
+                ctx.shadowBlur = 0; 
+            }
+
+            ctx.restore();
+        }
+        
+        function drawPlayerAsset() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            let bob = (player.isMoving && player.animFrame === 1) ? 4 : 0;
+            let step = (player.isMoving && player.animFrame === 1) ? 6 : 0;
+
+            ctx.fillStyle = "#212121";
+            ctx.fillRect(-12, -4 - step, 8, 8); 
+            ctx.fillRect(4, -4 + step, 8, 8);  
+
+            ctx.fillStyle = heroType === 'girl' ? '#00acc1' : '#e53935';
+            ctx.fillRect(-14, -22 - bob, 28, 20);
+            ctx.fillStyle = "rgba(0,0,0,0.15)";
+            ctx.fillRect(4, -22 - bob, 10, 20); 
+
+            ctx.fillStyle = "#ffdbac";
+            ctx.fillRect(-12, -44 - bob, 24, 24);
+
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(-7, -34 - bob, 4, 6);
+            ctx.fillRect(3, -34 - bob, 4, 6);
+
+            ctx.fillStyle = heroType === 'girl' ? '#e67e22' : '#5d4037';
+            ctx.fillRect(-14, -46 - bob, 28, 10); 
+            if(heroType === 'girl') {
+                ctx.fillRect(-16, -40 - bob, 4, 18); 
+                ctx.fillRect(12, -40 - bob, 4, 18);
+            }
+
+            ctx.restore();
+        }
+
+        function drawWizardAsset() {
+            ctx.save();
+            ctx.translate(wizard.x, wizard.y);
+
+            ctx.fillStyle = "#4a148c";
+            ctx.fillRect(-16, -20, 32, 20);
+            ctx.fillStyle = "#37474f";
+            ctx.fillRect(-14, -38, 28, 20);
+
+            ctx.beginPath();
+            ctx.moveTo(-14, -38); ctx.lineTo(-14, -46); ctx.lineTo(-6, -38);
+            ctx.moveTo(14, -38); ctx.lineTo(14, -46); ctx.lineTo(6, -38);
+            ctx.fillStyle = "#37474f"; ctx.fill();
+
+            ctx.fillStyle = "#eeff41";
+            ctx.fillRect(-8, -28, 4, 4); ctx.fillRect(4, -28, 4, 4);
+
+            ctx.beginPath();
+            ctx.moveTo(-16, -38); ctx.lineTo(0, -64); ctx.lineTo(16, -38);
+            ctx.fillStyle = "#311b92"; ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawTreeAsset(t) {
+            ctx.save();
+            ctx.translate(t.x, t.y);
+
+            ctx.fillStyle = "rgba(0,0,0,0.2)";
+            ctx.fillRect(-12, -10, 24, 12);
+
+            ctx.fillStyle = "#5d4037";
+            ctx.fillRect(-8, -36, 16, 36);
+
+            ctx.fillStyle = "#2e7d32"; 
+            ctx.beginPath(); ctx.arc(0, -64, 36, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#388e3c"; 
+            ctx.beginPath(); ctx.arc(-4, -68, 30, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#4caf50"; 
+            ctx.beginPath(); ctx.arc(-10, -74, 20, 0, Math.PI * 2); ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawItemAsset(item) {
+            ctx.save();
+            ctx.translate(item.x, item.y);
+
+            ctx.fillStyle = item.color;
+            if(item.id === 'scale') {
+                ctx.beginPath();
+                ctx.moveTo(0, -16); ctx.lineTo(12, 0); ctx.lineTo(0, 16); ctx.lineTo(-12, 0);
+                ctx.closePath(); ctx.fill();
+                ctx.fillStyle = "#64b5f6"; 
+                ctx.fillRect(-4, -6, 6, 12);
+            } else {
+                ctx.font = "16px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(item.emoji, 0, 0);
+            }
+
+            let floatOffset = Math.sin(Date.now() * 0.007) * 4;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(-4, -24 + floatOffset); ctx.lineTo(4, -24 + floatOffset); ctx.lineTo(0, -18 + floatOffset);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function triggerWizardDialogue() {
+            gameState = 'dialogue';
+            document.getElementById('dialogue-screen').style.display = 'flex';
+            if (questStage === 'turning_in') {
+                document.getElementById('dialogue-text').textContent = "Incredible! You completed the Magic Quest and found all 4 missing ingredients. My spellwork is complete. Here is your bag of gold!";
+                const btn = document.getElementById('modal-next-btn');
+                btn.textContent = "Take Pouch";
+                btn.setAttribute('onclick', 'claimVictory()');
+            }
+        }
+
+        function acceptWizardQuest() {
+            document.getElementById('dialogue-screen').style.display = 'none';
+            gameState = 'play';
+            if(questStage === 'not_started') questStage = 'active';
+        }
+
+        function checkQuestCompletionStatus() {
+            const finished = items.every(i => i.collected);
+            if (finished) {
+                questStage = 'turning_in';
+            }
+        }
+
+        function claimVictory() {
+            document.getElementById('dialogue-screen').style.display = 'none';
+            document.getElementById('game-over-screen').style.display = 'flex';
+            gameState = 'win';
+            questStage = 'done';
+        }
+    </script>
+</body>
+</html>
